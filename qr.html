@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tally — QR Slips</title>
+
+<!-- ============================================================
+     TALLY — QR slip generator (teacher-only tool)
+     ------------------------------------------------------------
+     Turns your roster into printable QR slips, one per student.
+     Each QR encodes that kid's personal stats link.
+
+     HOW TO USE:
+     1. Run this in the Supabase SQL editor:
+
+        select s.first_name, s.last_name, sec.label, s.access_token
+        from students s
+        join sections sec on sec.id = s.section_id
+        where s.active = true
+        order by sec.label, s.last_name, s.first_name;
+
+     2. Select the results and copy them.
+     3. Paste below and press "Make slips".
+     4. Print. Cut along the dashed lines. Hand out.
+
+     Nothing is uploaded or saved anywhere — the slips are made
+     entirely inside your browser.
+     ============================================================ -->
+<script>
+  const STUDENT_PAGE_URL = "https://whsbw.github.io/tally/student.html";
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --cream:#F5F1E8; --ink:#23262b; --muted:#8c8475; --line:#e0d9c9;
+    --blue:#2e6da4; --blue-deep:#1f5384;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0; background:var(--cream); color:var(--ink);
+    font-family:Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased}
+  .serif{font-family:Fraunces,Georgia,serif}
+  .eyebrow{font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+  /* ---------- screen: the input panel ---------- */
+  .tool{max-width:640px; margin:0 auto; padding:26px 22px 40px}
+  header{display:flex; align-items:baseline; gap:10px; margin-bottom:8px}
+  .wordmark{font-size:26px; font-weight:700; letter-spacing:-.01em}
+  .wordmark .dot{color:var(--blue)}
+  .lead{color:var(--muted); font-size:13.5px; line-height:1.6; margin:0 0 18px}
+  .lead code{background:#ece7db; padding:1px 5px; border-radius:4px; font-size:12px}
+
+  textarea{width:100%; min-height:170px; border:1px solid var(--line); border-radius:12px;
+    background:#fff; padding:14px; font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;
+    color:var(--ink); resize:vertical; outline:none}
+  textarea:focus{border-color:var(--blue)}
+
+  .btn{display:block; width:100%; margin-top:12px; padding:14px; border:none; border-radius:12px;
+    background:var(--blue); color:#fff; font:600 15px Inter,sans-serif; cursor:pointer}
+  .btn:active{background:var(--blue-deep)}
+  .btn.ghost{background:transparent; color:var(--ink); border:1px solid var(--line)}
+
+  .status{margin-top:12px; font-size:13px; color:var(--muted); line-height:1.5}
+  .status b{color:var(--ink)}
+  .status.err{color:#a63a2e}
+
+  details{margin:14px 0 0; font-size:13px; color:var(--muted)}
+  details summary{cursor:pointer; font-weight:600}
+  details pre{background:#ece7db; border-radius:8px; padding:10px; font-size:11.5px; overflow:auto}
+
+  /* ---------- the slips ---------- */
+  .sheet{max-width:760px; margin:0 auto; padding:0 22px 60px}
+  .period-head{margin:34px 0 6px; font-family:Fraunces,Georgia,serif; font-size:20px; font-weight:600}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:0}
+  .slip{border:1.5px dashed #b9b09c; margin:-1px 0 0 -1px; padding:16px 14px 14px; text-align:center;
+    background:var(--cream); break-inside:avoid; page-break-inside:avoid}
+  .slip .brand{font-size:15px; font-weight:700}
+  .slip .brand .dot{color:var(--blue)}
+  .slip .kid{font-family:Fraunces,Georgia,serif; font-size:17px; font-weight:600; margin:7px 0 2px; line-height:1.15}
+  .slip .per{font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:10px}
+  .slip .qr{display:flex; justify-content:center}
+  .slip .qr img, .slip .qr canvas{width:118px; height:118px; image-rendering:pixelated}
+  .slip .how{font-size:10px; color:var(--muted); margin-top:9px; line-height:1.45}
+
+  /* ---------- print ---------- */
+  @media print{
+    body{background:#fff}
+    .tool, .noprint{display:none !important}
+    .sheet{max-width:none; padding:0}
+    .period-head{page-break-before:always; margin-top:0}
+    .period-head:first-child{page-break-before:avoid}
+    .slip{background:#fff}
+  }
+</style>
+</head>
+<body>
+
+<div class="tool">
+  <header>
+    <span class="wordmark serif">Tally<span class="dot">.</span></span>
+    <span class="eyebrow">QR slips</span>
+  </header>
+  <p class="lead">
+    Paste your roster below — one student per line, ending with their token.
+    Slips are made right here in your browser; nothing is uploaded or saved.
+  </p>
+
+  <details>
+    <summary>Where do I get the roster?</summary>
+    <p>Run this in the Supabase SQL editor, then select the results and copy:</p>
+    <pre>select s.first_name, s.last_name, sec.label, s.access_token
+from students s
+join sections sec on sec.id = s.section_id
+where s.active = true
+order by sec.label, s.last_name, s.first_name;</pre>
+  </details>
+
+  <textarea id="paste" placeholder="Clob	Ster	Period 1	84a4a965858312d8c3e3ee8eb668e5dc"></textarea>
+  <button class="btn" id="make">Make slips</button>
+  <div class="status" id="status"></div>
+</div>
+
+<div class="sheet" id="sheet"></div>
+
+<div class="tool noprint">
+  <button class="btn ghost hidden" id="printBtn" style="display:none">Print slips</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+
+// A token is a long run of hex — that's the anchor we parse around.
+const TOKEN_RE = /[0-9a-f]{24,64}/i;
+
+function parseRoster(text){
+  const rows=[], skipped=[];
+  for(const raw of text.split(/\r?\n/)){
+    const line=raw.trim();
+    if(!line) continue;
+    const m=line.match(TOKEN_RE);
+    if(!m){ skipped.push(line); continue; }
+    const token=m[0];
+    // everything before the token = name + period, split on tabs/commas/pipes
+    const before=line.slice(0, m.index).replace(/["']/g,"");
+    let parts=before.split(/\t|,|\|/).map(x=>x.trim()).filter(Boolean);
+    if(parts.length===0){ skipped.push(line); continue; }
+    let first="", last="", period="";
+    if(parts.length>=3){ [first,last]=parts; period=parts.slice(2).join(" "); }
+    else if(parts.length===2){ [first,last]=parts; }
+    else { const ws=parts[0].split(/\s+/); first=ws[0]; last=ws.slice(1).join(" "); }
+    rows.push({ first, last, period: period||"(no period)", token });
+  }
+  return { rows, skipped };
+}
+
+$("#make").onclick=()=>{
+  const { rows, skipped } = parseRoster($("#paste").value);
+  const status=$("#status");
+  if(!rows.length){
+    status.className="status err";
+    status.textContent="No students found. Each line needs to end with a token — copy the SQL results and paste them whole.";
+    return;
+  }
+  // group by period
+  const byPeriod={};
+  rows.forEach(r=>{ (byPeriod[r.period]??=[]).push(r); });
+
+  const sheet=$("#sheet"); sheet.innerHTML="";
+  for(const period of Object.keys(byPeriod).sort()){
+    const head=document.createElement("div");
+    head.className="period-head"; head.textContent=period;
+    sheet.appendChild(head);
+    const grid=document.createElement("div"); grid.className="grid";
+    sheet.appendChild(grid);
+    for(const r of byPeriod[period]){
+      const slip=document.createElement("div"); slip.className="slip";
+      slip.innerHTML=`<div class="brand serif">Tally<span class="dot">.</span></div>
+        <div class="kid">${esc(r.first)} ${esc(r.last)}</div>
+        <div class="per">${esc(period)}</div>
+        <div class="qr"></div>
+        <div class="how">Scan with your phone camera →<br>then “Add to Home Screen”.<br>This link is yours only — don’t share it.</div>`;
+      grid.appendChild(slip);
+      new QRCode(slip.querySelector(".qr"), {
+        text: `${STUDENT_PAGE_URL}?t=${r.token}`,
+        width: 118, height: 118,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+  }
+  status.className="status";
+  status.innerHTML=`Made <b>${rows.length}</b> slip${rows.length===1?"":"s"} across <b>${Object.keys(byPeriod).length}</b> period${Object.keys(byPeriod).length===1?"":"s"}.`
+    + (skipped.length? ` Skipped ${skipped.length} line${skipped.length===1?"":"s"} with no token.`:"")
+    + ` Ready to print — each period starts on a fresh page.`;
+  const pb=$("#printBtn"); pb.style.display="block"; pb.onclick=()=>window.print();
+  pb.scrollIntoView({behavior:"smooth", block:"nearest"});
+};
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+</script>
+</body>
+</html>
