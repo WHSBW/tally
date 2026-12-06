@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk-to-Rubric</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a teacher's quick marking tool, calm and fast, one thumb
+   IDEA: a red-pen marking slip, talk on top, sorted feedback underneath
+   PICTURE: the slip itself, a big writing box that turns into four criterion cards
+   COLOUR and TYPE: white paper, ink, one red-pen accent, Hanken Grotesk
+   LAYOUT: single column, controls at thumb height, cards stack under the box */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f2ee,#141414);--paper:light-dark(#ffffff,#1e1e1e);--ink:light-dark(#1b1b1b,#ecebe8);
+--soft:light-dark(#6b6862,#a19e98);--line:light-dark(#e2ded6,#333);--red:light-dark(#c8291e,#ff6a5c);
+--f:"Hanken Grotesk",system-ui,sans-serif;--redbg:light-dark(#fbe9e7,#3a1c19);--plus:light-dark(#1f7a4d,#5fd39a);--minus:light-dark(#b0451a,#ff9a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:680px;margin:0 auto;padding:18px max(4vw,14px) 60px}
+h1{font-size:30px;line-height:1.05;margin:4px 0 2px;font-weight:700;text-wrap:balance}
+.sub{color:var(--soft);margin:0 0 16px;font-size:15px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.seg button{flex:1 1 30%;min-height:44px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;font:500 15px var(--f);cursor:pointer;padding:6px 8px}
+.seg button[aria-pressed=true]{border-color:var(--red);background:var(--redbg);color:var(--red)}
+.slip{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 1px 0 var(--line)}
+label.k{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+textarea{width:100%;min-height:200px;border:0;outline:0;resize:vertical;background:transparent;color:var(--ink);font:17px/1.5 var(--f);padding:0}
+textarea:focus-visible{outline:2px solid var(--red);outline-offset:4px;border-radius:4px}
+.partial{color:var(--soft);font-style:italic;min-height:1.5em;font-size:15px}
+.hint{font-size:14px;color:var(--soft);margin:8px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font:700 16px var(--f);padding:0 16px;cursor:pointer}
+.btn.go{background:var(--red);border-color:var(--red);color:#fff;flex:1 1 auto}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.seg button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.mic[data-on=true]{border-color:var(--red);color:var(--red)}
+.mic[data-on=true]::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:8px;animation:p 1s infinite}
+@keyframes p{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.mic[data-on=true]::before{animation:none}}
+.msg{margin:12px 0 0;font-size:15px;color:var(--soft)}.msg.err{color:var(--red)}
+#out{margin-top:18px;display:grid;gap:10px}
+.card{background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:12px;padding:12px 14px}
+.card h2{font-size:17px;margin:0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.card h2 b{color:var(--red)}.card h2 span{font-weight:500;color:var(--soft);font-size:14px}
+.card ul{list-style:none;margin:8px 0 0;padding:0}
+.card li{display:grid;grid-template-columns:20px 1fr;gap:6px;padding:5px 0;border-top:1px dashed var(--line)}
+.card li:first-child{border-top:0}
+.m{font-weight:700;text-align:center}.m.p{color:var(--plus)}.m.n{color:var(--minus)}
+.empty{color:var(--soft);font-size:14px;margin:6px 0 0}
+.sum{border-left-color:var(--ink)}
+details{margin-top:28px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}
+.ed label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
+.ed input,.ed textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font:16px var(--f);background:var(--bg);color:var(--ink);min-height:44px}
+.ed textarea{min-height:90px}
+.note{font-size:13px;color:var(--soft)}
+.q{display:block;font-style:italic;color:var(--soft);margin-bottom:2px}
+.sc{margin-left:auto;font-style:normal;font-weight:700;font-size:14px;color:var(--ink)}
+.sc.sg{font-weight:500;color:var(--soft)}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;min-height:44px}
+#pc{flex:1;min-width:0;font:500 16px var(--f);padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);min-height:44px}
+.pcrow{margin-top:6px}
+.chk input{width:22px;height:22px;accent-color:var(--red)}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Talk-to-Rubric</h1>
+  <p class="sub">Talk through one essay, then sort it into CA to CD feedback.</p>
+
+  <div class="slip pc" id="pcbox">
+    <label class="k" for="pc">Passcode</label>
+    <div class="row pcrow"><input id="pc" type="password" autocomplete="current-password" placeholder="The passcode you set"><button class="btn" id="pcgo">Unlock</button></div>
+  </div>
+
+  <div class="seg" id="seg" role="group" aria-label="Rubric"></div>
+
+  <div class="slip">
+    <label class="k" for="talk">Your thoughts</label>
+    <textarea id="talk" placeholder="Tap here, then tap the mic on your keyboard and just talk. Quotes, hunches, half sentences, all fine."></textarea>
+    <div class="partial" id="partial" aria-live="polite"></div>
+    <p class="hint" id="hint">On iPhone, use the mic on your keyboard to dictate.</p>
+  </div>
+
+  <div class="row">
+    <button class="btn mic" id="mic" hidden data-on="false">Record</button>
+    <button class="btn go" id="go">Sort into rubric</button>
+    <button class="btn" id="clear">Clear</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="sc" checked> Suggest scores for criteria I don't score</label>
+  <p class="msg" id="msg" role="status"></p>
+
+  <section id="out" aria-live="polite"></section>
+  <div class="row" id="copyrow" hidden>
+    <button class="btn go" id="copy">Copy all</button>
+  </div>
+
+  <details>
+    <summary>Edit rubrics</summary>
+    <div class="ed" id="ed"></div>
+    <div class="row"><button class="btn" id="save">Save rubrics</button><button class="btn" id="reset">Reset to defaults</button></div>
+    <p class="note">Rubrics and your passcode are saved only in this browser. Nothing you dictate is saved anywhere; it is sent once to be sorted and then gone.</p>
+  </details>
+</main>
+
+<script>
+{
+const DEFAULTS = [
+ {
+  "name": "Paper 1",
+  "desc": "Paper 1 (Guided Literary Analysis) constitutes 35% of the overall score for IB. Students will have 2 hours and 15 minutes to write two separate literary analyses on two different passages, each of which is assigned a guiding question that asks students to consider a central technical or formal element. Although it is not compulsory to answer this question, it is expected that the analysis will be focused on a particular aspect of the text; therefore, students may propose an alternative point of entry about any other technical or formal element of the text. The passages could be taken from any of the four literary forms on the prescribed reading list. Because students are writing two essays for the Paper 1 portion of their IB English Exam, the maximum mark for Paper 1, in the senior year, will be 40 points. To prepare for Paper 1, practice essays will be strategically placed throughout the course; also, students will keep track of their progress in a learner portfolio or ongoing notes.",
+  "crit": {
+   "CA": "Understanding and interpretation\n5 – demonstrates thorough and perceptive understanding of the literal meaning of the text; convincing and insightful interpretation of larger implications and subtleties; references are well chosen and effectively support analysis\n4 – convincing interpretation of many implications; relevant references support analysis\n3 – satisfactory interpretation of some implications; generally relevant references mostly support analysis\n2 – demonstrates some understanding of the literal meaning; references are at times appropriate\n1 – little understanding; textual references are infrequent and/or rarely appropriate",
+   "CB": "Analysis and evaluation\n5 – insightful and convincing analysis of textual features and/or authorial choices; very good evaluation of how such features and/or choices shape meaning\n4 – appropriate and at times insightful; good evaluation of how features/choices shape meaning\n3 – generally appropriate analysis\n2 – some appropriate analysis of features but reliant on description\n1 – descriptive and little to no relevant analysis",
+   "CC": "Focus and organization\n5 – presentation of ideas is effectively organized and coherent; analysis is well focused\n4 – well organized and mostly coherent; analysis is adequately focused\n3 – adequately organized and generally coherent; some focus in the analysis\n2 – some organization is apparent; little focus in the analysis\n1 – little to no apparent organization; no discernable focus is apparent in analysis",
+   "CD": "Language\n5 – very clear, effective, carefully chosen and precise language, with a high degree of accuracy in grammar, vocabulary and sentence construction; register and style are effective and appropriate to the task\n4 – clear and carefully chosen; good degree of accuracy; register is appropriate\n3 – adequate degree of accuracy; some lapses; register is mostly appropriate\n2 – sometimes clear and carefully chosen; fairly accurate; errors are apparent; register is somewhat appropriate\n1 – rarely clear; many errors; little to no sense of register"
+  }
+ },
+ {
+  "name": "HL Essay",
+  "desc": "Students are required to write a formal essay of 1200 – 1500 words, which develops a particular line of inquiry of their own choice in connection with a work previously studied in class. In choosing the line of inquiry, the student can consult the course’s seven central concepts: identity, culture, creativity, communication, transformation, perspective or representation. The essay requires students to construct a focused, analytical argument, examining the work from a broad literary perspective rather than a more narrowly focused stylistic commentary task. In the case of a collection of short stories, poems, or essays, candidates should refer to more than one literary text. From the onset, candidates must explicitly state the line of inquiry and the work focused upon. Teachers are expected to check for authenticity and to guide students, especially during early stages of the essay’s construction, but students must have autonomy.",
+  "crit": {
+   "CA": "Knowledge, understanding and interpretation\n5 – excellent knowledge and understanding of the work shown through the essay and a persuasive interpretation of their implications in relation to the line of inquiry; textual evidence effectively supports the candidate’s ideas\n4 – good knowledge and understanding with sustained interpretation and relevant textual evidence\n3 – satisfactory knowledge and understanding with generally relevant interpretation and textual support\n2 – some knowledge and understanding and somewhat relevant textual support with little interpretation\n1 – little knowledge and understanding and rare or infrequent use of textual support",
+   "CB": "Analysis and evaluation\n5 – consistently insightful and convincing analysis and evaluation of the textual features and of the author’s broader choices in relation to the chosen topic\n4 – appropriate and at times insightful analysis and evaluation\n3 – generally appropriate analysis and evaluation\n2 – some appropriate analysis . . . little to no evaluation of features\n1 – descriptive and little to no relevant analysis of features",
+   "CC": "Focus, organization and development\n5 – effectively organized and cohesive; line of inquiry is well developed; supporting examples are well integrated into the structure of the sentences and paragraphs\n4 – well organized and mostly cohesive; line of inquiry is adequately developed; mostly well integrated examples\n3 – adequately organized and generally cohesive; some development of a line of inquiry; some textual support\n2 – some organization is apparent; little development of a line of inquiry; rare integration of textual support\n1 – little to no organization is present; no discernable line of inquiry; little to no textual support",
+   "CD": "Language\n5 – very clear, effective, carefully chosen language with a good degree of accuracy in grammar, vocabulary and sentence construction; register and style are effective and appropriate to the task\n4 – clear and carefully chosen; good degree of accuracy; register and style are appropriate\n3 – adequate degree of accuracy; some lapses; mostly appropriate\n2 – sometimes carefully chosen; fairly accurate; errors are apparent; register and style are somewhat appropriate\n1 – rarely clear and appropriate; many errors; little sense of register and style"
+  }
+ },
+ {
+  "name": "Paper 2",
+  "desc": "Representing 25% of the overall score for IB English, Paper 2 contains four questions of a general nature, which require students to write a comparative essay referring to two works studied in the second semester of senior year. The essay is written under examination conditions (1 hour and 45 minutes) without access to the works. Students will answer only ONE question. While comparing and contrasting two works, students should make detailed references, but they are NOT expected to include quotations. Under no circumstances can students include a work that has been previously used for another assessment component. In preparation for Paper 2, students will gauge their progress in a learner portfolio or ongoing notes, tracking common themes/ideas, differences between literary forms and of how those differences may have a bearing on the ways in which different works approach similar ideas. Students can expect to write multiple Paper 2 practice essays before the IB Exam.",
+  "crit": {
+   "CA": "Knowledge, understanding and interpretation\n5 – perceptive knowledge and understanding and a persuasive interpretation of implications in relation to the question answered\n4 – good knowledge and understanding and a sustained interpretation with a convincing interpretation\n3 – satisfactory knowledge, understanding and interpretation\n2 – some knowledge and understanding with a superficial attempt to compare and contrast\n1 – little knowledge and understanding and lack of meaningful connections",
+   "CB": "Analysis and evaluation (B1: textual features and/or authorial choices & B2: comparative analysis)\n9-10 – demonstrates consistently insightful and convincing analysis of textual features and/or author’s choices; very good evaluation of how features contribute to meaning and insightful analysis of similarities and differences\n7-8 – appropriate and at times insightful; good evaluation of features and how they shape meaning; good analysis of similarities and differences\n5-6 – generally appropriate and adequate treatment of above descriptors\n3-4 – some appropriate analysis with superficial comparisons and contrasts\n0-2 – descriptive; little relevant analysis of features; little meaningful analysis of similarities and differences",
+   "CC": "Focus and organization\n5 – maintains a clear and sustained focus; treatment of works is well balanced; development of ideas is logical and convincing; ideas are connected in a cogent manner\n4 – mostly clear and sustained focus; treatment of works is balanced; logical and cohesive\n3 – some lapses in focus; mostly balanced treatment of works; mostly logical and cohesive\n2 – sometimes focused; imbalanced treatment of works; some connections; somewhat coherent\n1 – fairly focused on the task; very few if any connections",
+   "CD": "Language\n5 – very clear, effective, carefully chosen and precise, with a high degree of accuracy in grammar, vocabulary and syntax; register and style are effective and appropriate\n4 – clear and carefully chosen; good degree of accuracy; appropriate style and register\n3 – adequate degree of accuracy; some lapses; mostly appropriate register\n2 – sometimes clear; fairly accurate; errors are apparent; somewhat appropriate register\n1 – rarely clear; many errors; little sense of register"
+  }
+ }
+];
+const KEYS = ["CA","CB","CC","CD"];
+const $ = id => document.getElementById(id);
+const FN = "https://cybjclqcdmrjhoaoiund.supabase.co/functions/v1/talk-to-rubric";
+let rubrics, pick = 0, rec = null, listening = false, last = null, pass = "";
+
+function load(){
+  try{ const r = JSON.parse(localStorage.getItem("ttr-rubrics-v2")); if(Array.isArray(r) && r.length===3) return r; }catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULTS));
+}
+function saveLocal(){ try{ localStorage.setItem("ttr-rubrics-v2", JSON.stringify(rubrics)); localStorage.setItem("ttr-pick", String(pick)); }catch(e){} }
+rubrics = load();
+try{ const p = +localStorage.getItem("ttr-pick"); if(p>=0 && p<3) pick = p; }catch(e){}
+
+const short = t => (String(t).split("\n")[0] || "").split(" (")[0].trim();
+
+function renderSeg(){
+  const s = $("seg"); s.textContent = "";
+  rubrics.forEach((r,i)=>{
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = r.name || ("Rubric "+(i+1));
+    b.setAttribute("aria-pressed", i===pick);
+    b.addEventListener("click", ()=>{ pick = i; saveLocal(); renderSeg(); if(last) renderOut(last); });
+    s.appendChild(b);
+  });
+}
+function renderEd(){
+  const e = $("ed"); e.textContent = "";
+  rubrics.forEach((r,i)=>{
+    const h = document.createElement("label"); h.textContent = "Rubric "+(i+1)+" name"; h.htmlFor = "n"+i;
+    const n = document.createElement("input"); n.id = "n"+i; n.value = r.name;
+    const dl = document.createElement("label"); dl.textContent = "Description"; dl.htmlFor = "d"+i;
+    const dt = document.createElement("textarea"); dt.id = "d"+i; dt.value = r.desc || "";
+    e.append(h,n,dl,dt);
+    KEYS.forEach(k=>{
+      const l = document.createElement("label"); l.textContent = k; l.htmlFor = k+i;
+      const t = document.createElement("textarea"); t.id = k+i; t.value = r.crit[k];
+      e.append(l,t);
+    });
+  });
+}
+$("save").addEventListener("click", ()=>{
+  rubrics = rubrics.map((r,i)=>({name:$("n"+i).value.trim()||("Rubric "+(i+1)), desc:$("d"+i).value.trim(), crit:Object.fromEntries(KEYS.map(k=>[k,$(k+i).value.trim()]))}));
+  saveLocal(); renderSeg(); setMsg("Rubrics saved in this browser.");
+});
+$("reset").addEventListener("click", ()=>{
+  rubrics = JSON.parse(JSON.stringify(DEFAULTS)); saveLocal(); renderSeg(); renderEd(); setMsg("Rubrics reset to defaults.");
+});
+
+function setMsg(t, err){ const m = $("msg"); m.textContent = t; m.className = "msg" + (err ? " err" : ""); }
+
+function prompt(text, scores){
+  const r = rubrics[pick];
+  const crit = KEYS.map(k=>k+" = "+r.crit[k]).join("\n\n");
+  return `You tidy an IB English teacher's spoken notes about ONE student essay into feedback bullets sorted by rubric criterion.
+
+RUBRIC (${r.name}):
+${r.desc ? "About this task: " + r.desc + "\n\n" : ""}${crit}
+
+HER SPOKEN NOTES (dictated, may contain dictation slips, filler words and run-ons):
+"""
+${text}
+"""
+
+RULES
+- Put every point she made under the one criterion it fits best. Use "other" only for points that fit no criterion, such as formatting, citations or logistics.
+- Do not add points, praise or criticism she did not make. Do not invent quotes.
+- If a point is about a specific line she read out, put that line word for word in "q", without quotation marks. Otherwise leave "q" as "".
+- Fix obvious dictation slips and drop filler such as um, like, you know, so yeah.
+- Mark each bullet "+" if it is a strength, "-" if it is a weakness or something to revise.
+- Register: this is a teacher's written feedback on an IB essay, not a text message. Write each note as one or two complete, well-formed sentences. Use the precise subject vocabulary of the scoring guide where it fits, such as interpretation, implications, textual evidence, authorial choices, how features shape meaning, focus, coherence, line of inquiry, register and accuracy. No slang, no exclamation marks, no chatty asides.
+- Keep her habits. Each note starts with a lower case letter. Phrase critique as a question or suggestion with "perhaps" or "consider". Say plainly when something works and when something is unclear. Stay balanced and encouraging. A dash may join two clauses. Never use parentheses or colons in a note.
+- One idea per bullet. Merge repeats.
+- "summary": two to four sentences in the same register giving an overall judgement against the scoring guide, built only from what she said.
+- "stated": any score she says aloud for a criterion, such as "CB is a 3", "give language a four" or "A gets a 5", copied exactly as a whole number. Criterion A, B, C, D or their names map to CA, CB, CC, CD. Use null where she gave no score. Never change a score she stated. Leave scores she says out of the bullets.${scores ? `
+- "scores": only for criteria with no stated score, the band from the scoring guide that best matches what she said, as a whole number on that criterion's scale. Use null where she stated a score or said nothing about the criterion.` : ""}
+
+Example of the register, not content to reuse:
+{"m":"-","q":"the storm shows his anger","t":"consider how the storm imagery develops his anger rather than simply showing it - perhaps name the technique and explain its effect on the reader"}
+
+Reply with JSON only, exactly this shape:
+{"CA":[{"m":"+","q":"","t":"..."}],"CB":[],"CC":[],"CD":[],"other":[],"summary":"","stated":{"CA":null,"CB":null,"CC":null,"CD":null}${scores ? ',"scores":{"CA":null,"CB":null,"CC":null,"CD":null}' : ""}}`;
+}
+
+function li(item){
+  const l = document.createElement("li");
+  const m = document.createElement("span"); const plus = item.m !== "-";
+  m.className = "m " + (plus ? "p" : "n"); m.textContent = plus ? "+" : "−"; m.setAttribute("aria-label", plus ? "strength" : "to work on");
+  const t = document.createElement("span");
+  if(item.q){ const q = document.createElement("span"); q.className = "q"; q.textContent = "\u201c" + String(item.q) + "\u201d"; t.appendChild(q); }
+  t.appendChild(document.createTextNode(String(item.t || "")));
+  l.append(m,t); return l;
+}
+function card(tag, label, items, extra, score){
+  const c = document.createElement("article"); c.className = "card" + (extra||"");
+  const h = document.createElement("h2"); const b = document.createElement("b"); b.textContent = tag;
+  const s = document.createElement("span"); s.textContent = label; h.append(b,s);
+  if(score){ const sc = document.createElement("em"); sc.className = "sc" + (/suggested/.test(score) ? " sg" : ""); sc.textContent = score; h.appendChild(sc); }
+  c.appendChild(h);
+  if(Array.isArray(items)){
+    if(!items.length){ const p = document.createElement("p"); p.className = "empty"; p.textContent = "nothing on this one yet"; c.appendChild(p); }
+    else { const u = document.createElement("ul"); items.forEach(i=>u.appendChild(li(i))); c.appendChild(u); }
+  } else { const p = document.createElement("p"); p.style.margin = "6px 0 0"; p.textContent = String(items); c.appendChild(p); }
+  return c;
+}
+function renderOut(d){
+  const o = $("out"); o.textContent = "";
+  const r = rubrics[pick];
+  KEYS.forEach(k=>o.appendChild(card(k, short(r.crit[k]), d[k]||[], "", scoreOf(d,k))));
+  if(Array.isArray(d.other) && d.other.length) o.appendChild(card("Other", "", d.other));
+  if(d.summary) o.appendChild(card("Overall", "", d.summary, " sum"));
+  $("copyrow").hidden = false;
+}
+const maxOf = k => /9-10/.test(rubrics[pick].crit[k]) ? 10 : 5;
+const num = v => typeof v === "number" && isFinite(v);
+function scoreOf(d,k){
+  const s = d.stated && d.stated[k]; if(num(s)) return Math.round(s)+"/"+maxOf(k)+" yours";
+  const v = d.scores && d.scores[k]; return num(v) ? Math.round(v)+"/"+maxOf(k)+" suggested" : "";
+}
+function line(k,i){ return (i.q ? "\u201c"+i.q+"\u201d " : "") + (k ? k : "") + (i.m==="-" ? "-" : "+") + " - " + i.t; }
+function asText(d){
+  const r = rubrics[pick]; const lines = [];
+  KEYS.forEach(k=>{
+    const items = d[k]||[]; if(!items.length) return;
+    lines.push(k+" - "+short(r.crit[k]));
+    items.forEach(i=>lines.push(line(k,i)));
+    lines.push("");
+  });
+  if(Array.isArray(d.other) && d.other.length){ lines.push("other"); d.other.forEach(i=>lines.push(line("",i))); lines.push(""); }
+  if(d.summary){ lines.push(d.summary); lines.push(""); }
+  const sc = KEYS.map(k=>scoreOf(d,k) ? k.slice(1)+" "+scoreOf(d,k).replace(" yours","") : "").filter(Boolean);
+  if(sc.length) lines.push("scores - " + sc.join(", "));
+  return lines.join("\n").trim();
+}
+function parse(txt){
+  const s = txt.indexOf("{"), e = txt.lastIndexOf("}");
+  return JSON.parse(txt.slice(s, e+1));
+}
+
+$("go").addEventListener("click", async ()=>{
+  const text = $("talk").value.trim();
+  if(!text){ setMsg("Say or type a few thoughts first.", true); return; }
+  if(!pass){ setMsg("Enter your passcode first.", true); $("pc").focus(); return; }
+  const go = $("go"); go.disabled = true; go.textContent = "Sorting…"; setMsg("");
+  try{
+    const r = rubrics[pick];
+    last = await call({text, rubric:{name:r.name, desc:r.desc||"", crit:r.crit}, scores:$("sc").checked});
+    renderOut(last); setMsg("Sorted. Check it over, then copy.");
+  }catch(err){ setMsg(errText(err), true); }finally{ go.disabled = false; go.textContent = "Sort into rubric"; }
+});
+
+$("copy").addEventListener("click", async ()=>{
+  if(!last) return;
+  try{ await navigator.clipboard.writeText(asText(last)); setMsg("Copied."); }
+  catch(e){ setMsg("Copy was blocked. Press and hold the text to copy it.", true); }
+});
+$("clear").addEventListener("click", ()=>{
+  $("talk").value = ""; $("partial").textContent = ""; $("out").textContent = ""; $("copyrow").hidden = true; last = null; setMsg("");
+});
+
+async function call(body){
+  let res;
+  try{
+    res = await fetch(FN, {method:"POST", headers:{"content-type":"application/json","x-passcode":pass}, body:JSON.stringify(body)});
+  }catch(e){ throw {code:"network"}; }
+  let data = null; try{ data = await res.json(); }catch(e){}
+  if(!res.ok) throw {code:(data&&data.error)||("http"+res.status), status:res.status};
+  return data;
+}
+function errText(e){
+  const c = e && e.code;
+  return c==="passcode" ? "That passcode didn't match. Check it and try again."
+    : c==="not_set_up" ? "The sorting service isn't set up yet. Add the two secrets in Supabase."
+    : c==="rate_limited" ? "Too many tries just now. Wait a minute and try again."
+    : c==="refused" || (e && e.status===422) ? "Claude wouldn't sort that one. Try rewording it."
+    : c==="network" ? "Couldn't reach the sorting service. Check your connection."
+    : "That didn't sort cleanly. Try again.";
+}
+function lockUI(on){ $("pcbox").hidden = !on; }
+async function unlock(v){
+  pass = v; const b = $("pcgo"); b.disabled = true; b.textContent = "Checking…";
+  try{ await call({check:true}); try{ localStorage.setItem("ttr-pass", v); }catch(e){} lockUI(false); setMsg("Unlocked. Talk, then sort."); }
+  catch(e){ pass = ""; try{ localStorage.removeItem("ttr-pass"); }catch(_){} lockUI(true); setMsg(errText(e), true); }
+  finally{ b.disabled = false; b.textContent = "Unlock"; }
+}
+$("pcgo").addEventListener("click", ()=>{ const v = $("pc").value.trim(); if(v) unlock(v); });
+$("pc").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); $("pcgo").click(); } });
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function setMic(on){ listening = on; const m = $("mic"); m.dataset.on = on; m.textContent = on ? "Stop" : "Record"; }
+if(SR){
+  $("mic").hidden = false; $("hint").textContent = "Tap Record and talk, or use your keyboard's mic.";
+  $("mic").addEventListener("click", ()=>{
+    if(listening){ rec && rec.stop(); return; }
+    rec = new SR(); rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = ev=>{
+      let interim = "";
+      for(let i = ev.resultIndex; i < ev.results.length; i++){
+        const r = ev.results[i];
+        if(r.isFinal){ const t = $("talk"); t.value = (t.value ? t.value.replace(/\s*$/," ") : "") + r[0].transcript.trim(); }
+        else interim += r[0].transcript;
+      }
+      $("partial").textContent = interim;
+    };
+    rec.onerror = ev=>{
+      if(ev.error==="not-allowed" || ev.error==="service-not-allowed"){ $("mic").hidden = true; setMsg("Mic access was turned down, so use your keyboard's mic instead.", true); }
+      else if(ev.error!=="no-speech" && ev.error!=="aborted") setMsg("Recording stopped. Tap Record to carry on.", true);
+    };
+    rec.onend = ()=>{ $("partial").textContent = ""; setMic(false); };
+    try{ rec.start(); setMic(true); setMsg(""); }catch(e){ setMsg("Couldn't start recording. Try again.", true); }
+  });
+}
+
+renderSeg(); renderEd();
+
+try{ const sp = localStorage.getItem("ttr-pass"); if(sp){ $("pc").value = sp; unlock(sp); } }catch(e){}
+}
+</script>
+</body>
+</html>
