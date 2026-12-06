@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tally — How your grade is worked out</title>
+
+<!-- ============================================================
+     TALLY — "how your grade is worked out" page
+     ------------------------------------------------------------
+     Three ways to open it:
+       math.html            -> plain explainer with a made-up example
+       math.html?t=TOKEN    -> a student's own published numbers
+       math.html#pts=..     -> live numbers sent from the teacher's
+                               phone (hold a card > Show the math).
+                               The # part never leaves the device.
+     Shows numbers only, never a name.
+     ============================================================ -->
+<script>
+  const SUPABASE_URL      = "https://rfhdonhjlpqhltipefdt.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJmaGRvbmhqbHBxaGx0aXBlZmR0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTI0NTEsImV4cCI6MjA5NzQ2ODQ1MX0.hO5hQ8iQpn7T8gWJbiwOrRomzKeJ8sI4rKVwp8s-V6o";
+  const TEACHER = "Ms. Novello";
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --cream:#F5F1E8; --card:#EFE9DC; --ink:#23262b; --muted:#8c8475; --line:#e0d9c9;
+    --blue:#2e6da4; --tile:#c8dcef; --tile-edge:#aac6e6; --gold:#caa12f; --bad:#b0492f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0; background:var(--cream); color:var(--ink);
+    font-family:Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased}
+  body{max-width:600px; margin:0 auto; padding:22px 22px 48px; line-height:1.55}
+  .serif{font-family:Fraunces,Georgia,serif}
+  .eyebrow{font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+  .hidden{display:none !important}
+  header{display:flex; align-items:baseline; gap:10px; margin-bottom:18px}
+  .wordmark{font-size:26px; font-weight:700}
+  .wordmark .dot{color:var(--blue)}
+  h1{font-family:Fraunces,serif; font-weight:600; font-size:30px; line-height:1.1; margin:0 0 6px}
+  .lead{color:var(--muted); font-size:14px; margin:0 0 6px}
+  .tag{display:inline-block; font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px;
+    background:var(--tile); color:#1d3a55; margin-top:6px}
+
+  .step{background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 16px 14px; margin-top:14px}
+  .step .num{display:inline-grid; place-items:center; width:24px; height:24px; border-radius:50%;
+    background:var(--blue); color:#fff; font-size:12px; font-weight:700; margin-right:8px}
+  .step h2{display:flex; align-items:center; font-size:16px; margin:0 0 6px}
+  .step p{margin:6px 0; font-size:14.5px}
+  .sum{font-family:Fraunces,serif; font-size:21px; font-weight:600; margin:10px 0 2px; color:var(--blue)}
+  .sum small{font-family:Inter,sans-serif; font-size:12px; color:var(--muted); font-weight:500}
+
+  table{width:100%; border-collapse:collapse; font-size:14px; margin-top:8px}
+  td,th{padding:8px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top}
+  th{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+  tr.here td{background:#eaf2fa; font-weight:600}
+
+  svg text{font-family:Inter,sans-serif; font-size:10px; fill:var(--muted)}
+  .big{display:flex; justify-content:space-between; align-items:flex-end; margin-top:22px;
+    padding:16px; border-radius:14px; background:var(--tile); border:1px solid var(--tile-edge)}
+  .big .n{font-family:Fraunces,serif; font-size:44px; font-weight:600; line-height:.9; color:#1d3a55}
+  .foot{color:var(--muted); font-size:12.5px; margin-top:26px; text-align:center}
+  .back{display:inline-block; margin-bottom:14px; color:var(--blue); font-size:13.5px; text-decoration:none; font-weight:600}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="wordmark serif">Tally<span class="dot">.</span></span>
+  <span class="eyebrow">How your grade is worked out</span>
+</header>
+
+<a class="back hidden" id="back" href="#">← Back to my stats</a>
+
+<h1 id="title">How participation becomes a grade</h1>
+<p class="lead" id="intro"></p>
+<span class="tag" id="tag"></span>
+
+<div class="step">
+  <h2><span class="num">1</span>Points</h2>
+  <p>Every time you contribute in class (answer, ask a question, add to a discussion), <span class="who">you get</span> one point.</p>
+  <div class="sum" id="s1"></div>
+</div>
+
+<div class="step">
+  <h2><span class="num">2</span>Days you were here</h2>
+  <p>A day counts when your class met and Tally was used that day. Days you were <b>absent don't count at all</b>, so they can't pull your grade down.</p>
+  <div class="sum" id="s2"></div>
+</div>
+
+<div class="step">
+  <h2><span class="num">3</span>Points per day</h2>
+  <p>Points divided by days here. This is what's fair to compare: someone here 2 days with 2 points is doing the same as someone here 10 days with 10 points.</p>
+  <div class="sum" id="s3"></div>
+</div>
+
+<div class="step">
+  <h2><span class="num">4</span>The bar</h2>
+  <p>The bar is the average points per day for <b>your grade level only</b> (10th graders are compared with 10th graders, 12th with 12th). It's every point earned in that grade level, divided by every day those students were here.</p>
+  <div class="sum" id="s4"></div>
+</div>
+
+<div class="step">
+  <h2><span class="num">5</span>Percent of the bar</h2>
+  <p>Your points per day divided by the bar, times 100. Right at the bar is 100%.</p>
+  <div class="sum" id="s5"></div>
+</div>
+
+<div class="step">
+  <h2><span class="num">6</span>The scale</h2>
+  <p>The percent goes through this scale to become your grade. Being at the bar or above is full credit, and well above it earns a little extra.</p>
+  <table>
+    <tr><th>Percent of the bar</th><th>Grade</th></tr>
+    <tr id="z1"><td>125% or more</td><td>105% (extra credit)</td></tr>
+    <tr id="z2"><td>100% to 124%</td><td>100%</td></tr>
+    <tr id="z3"><td>50% to 99%</td><td>the same number (75% of the bar = 75%)</td></tr>
+    <tr id="z4"><td>under 50%</td><td>percent × percent ÷ 50 (40% of the bar = 32%)</td></tr>
+  </table>
+  <svg id="curve" viewBox="0 0 320 170" width="100%" style="margin-top:12px"></svg>
+</div>
+
+<div class="big">
+  <div><div class="eyebrow">Participation grade</div><div class="lead" id="bigsub" style="margin:4px 0 0"></div></div>
+  <div class="n" id="bigGrade">–</div>
+</div>
+
+<p class="foot" id="foot">Participation is 10% of each grading period. Numbers are rounded for display.</p>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+
+/* same scale as Tally (tally_grade in the database) */
+function gradePct(pct){ if(pct==null||isNaN(pct)) return null;
+  if(pct>=125) return 105; if(pct>=50) return Math.min(100,Math.round(pct));
+  return Math.round(pct*pct/50); }
+const f2 = n => Number(n).toFixed(2);
+
+function render(v){
+  // v: {points, met, away, present, rate, bar, cohort, cycle, mode}
+  const present = v.present ?? Math.max(0, v.met - v.away);
+  const rate = v.rate ?? (present>0 ? v.points/present : null);
+  const pct = v.pct ?? ((rate!=null && v.bar>0) ? rate/v.bar*100 : null);
+  const grade = v.grade ?? gradePct(pct);
+  const coh = v.cohort && v.cohort!=="All classes" ? `${v.cohort} grade` : "your classes";
+  const you = v.mode==="example" ? "this student" : "you";
+
+  if(v.mode==="example"){
+    $("#title").textContent = "How participation becomes a grade";
+    $("#intro").textContent = "Here is the whole calculation, step by step, with a made-up student so you can see each number.";
+    $("#tag").textContent = "Example numbers";
+    document.querySelectorAll(".who").forEach(e=>e.textContent="a student gets");
+  } else {
+    $("#title").textContent = "How your grade is worked out";
+    $("#intro").textContent = "These are your actual numbers" + (v.cycle ? ` for ${v.cycle}` : "") + ", step by step.";
+    $("#tag").textContent = v.mode==="live" ? "Live from " + TEACHER + "'s Tally" : "As of the last update";
+  }
+
+  $("#s1").innerHTML = `${v.points} points`;
+  $("#s2").innerHTML = `${v.met} class days − ${v.away} absent = ${present} days here`;
+  $("#s3").innerHTML = rate==null ? `No days here yet, so no grade yet`
+    : `${v.points} ÷ ${present} = ${f2(rate)} <small>points per day</small>`;
+  $("#s4").innerHTML = v.bar>0 ? `${f2(v.bar)} <small>points per day, ${coh}</small>` : `Not enough points in ${coh} yet`;
+  $("#s5").innerHTML = pct==null ? "–" : `${f2(rate)} ÷ ${f2(v.bar)} × 100 = ${pct.toFixed(1)}%`;
+
+  ["z1","z2","z3","z4"].forEach(z=>$("#"+z).classList.remove("here"));
+  if(pct!=null) $("#"+(pct>=125?"z1":pct>=100?"z2":pct>=50?"z3":"z4")).classList.add("here");
+
+  $("#bigGrade").textContent = grade==null ? "–" : grade + "%";
+  $("#bigsub").textContent = pct==null ? "" : `${pct.toFixed(1)}% of the bar → ${grade}%`;
+  drawCurve(pct);
+}
+
+function drawCurve(pct){
+  const W=320,H=170,L=34,R=10,T=10,B=26, xmax=150, ymax=110;
+  const x=p=>L+(Math.min(p,xmax)/xmax)*(W-L-R), y=g=>T+(1-g/ymax)*(H-T-B);
+  let d=""; for(let p=0;p<=xmax;p+=1){ const g=p>=125?105:p>=50?Math.min(100,p):p*p/50; d+=(p?"L":"M")+x(p).toFixed(1)+" "+y(g).toFixed(1); }
+  let out=`<line x1="${L}" y1="${y(0)}" x2="${W-R}" y2="${y(0)}" stroke="#e0d9c9"/>
+    <line x1="${L}" y1="${T}" x2="${L}" y2="${y(0)}" stroke="#e0d9c9"/>`;
+  [0,50,100,125,150].forEach(p=>out+=`<text x="${x(p)}" y="${H-10}" text-anchor="middle">${p}%</text>`);
+  [0,50,100].forEach(g=>out+=`<text x="${L-6}" y="${y(g)+3}" text-anchor="end">${g}</text>`);
+  out+=`<text x="${(L+W-R)/2}" y="${H}" text-anchor="middle">percent of the bar</text>`;
+  out+=`<path d="${d}" fill="none" stroke="#2e6da4" stroke-width="2.5"/>`;
+  if(pct!=null){ const g=gradePct(pct); out+=`<circle cx="${x(pct)}" cy="${y(g)}" r="6" fill="#caa12f" stroke="#fff" stroke-width="2"/>`; }
+  $("#curve").innerHTML=out;
+}
+
+(async function(){
+  const qs=new URLSearchParams(location.search), hs=new URLSearchParams(location.hash.slice(1));
+  const token=qs.get("t");
+
+  if(hs.has("pts")){                         // live from the teacher's phone
+    render({ mode:"live", points:+hs.get("pts"), met:+hs.get("met"), away:+hs.get("away"),
+             bar: hs.get("bar")===""?null:+hs.get("bar"), cohort:hs.get("cohort"), cycle:hs.get("cycle") });
+    return;
+  }
+  if(token){                                 // a student's own published numbers
+    $("#back").href="student.html?t="+encodeURIComponent(token); $("#back").classList.remove("hidden");
+    try{
+      const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+      const { data:d, error }=await sb.rpc("get_student_stats",{ p_token:token });
+      if(error||!d) throw error||new Error("none");
+      render({ mode:"token", points:d.points??0, met:d.class_days??0, away:d.absences??0,
+               present:d.days_present, rate:d.rate==null?null:Number(d.rate),
+               bar:d.cohort_rate==null?null:Number(d.cohort_rate), grade:d.grade,
+               pct:d.pct==null?null:Number(d.pct),
+               cohort:d.cohort, cycle:d.cycle });
+      return;
+    }catch(e){ $("#foot").textContent="Couldn't load your numbers right now, so this shows an example instead."; }
+  }
+  // plain explainer
+  render({ mode:"example", points:6, met:10, away:6, bar:1.6, cohort:"10th", cycle:"" });
+})();
+</script>
+</body>
+</html>
