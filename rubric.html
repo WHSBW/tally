@@ -63,6 +63,10 @@ summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:
 .chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;min-height:44px}
 #pc{flex:1;min-width:0;font:500 16px var(--f);padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);min-height:44px}
 .pcrow{margin-top:6px}
+.fm{margin-top:12px}
+.fm .k span{font-weight:500;color:var(--soft);margin-left:6px;text-transform:none;letter-spacing:0}
+#fm{width:100%;height:44px;accent-color:var(--red);margin:2px 0 0}
+.fmends{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
 .chk input{width:22px;height:22px;accent-color:var(--red)}
 </style>
 </head>
@@ -91,6 +95,11 @@ summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:
     <button class="btn" id="clear">Clear</button>
   </div>
   <label class="chk"><input type="checkbox" id="sc" checked> Suggest scores for criteria I don't score</label>
+  <div class="fm">
+    <label class="k" for="fm">Feedback tone <span id="fmv">Standard</span></label>
+    <input type="range" id="fm" min="1" max="5" step="1" value="3" aria-valuetext="Standard">
+    <div class="fmends"><span>Casual</span><span>Formal</span></div>
+  </div>
   <p class="msg" id="msg" role="status"></p>
 
   <section id="out" aria-live="polite"></section>
@@ -285,7 +294,7 @@ $("go").addEventListener("click", async ()=>{
   const go = $("go"); go.disabled = true; go.textContent = "Sorting…"; setMsg("");
   try{
     const r = rubrics[pick];
-    last = await call({text, rubric:{name:r.name, desc:r.desc||"", crit:r.crit}, scores:$("sc").checked});
+    last = await call({text, rubric:{name:r.name, desc:r.desc||"", crit:r.crit}, scores:$("sc").checked, formality:Number($("fm").value)});
     renderOut(last); setMsg("Sorted. Check it over, then copy.");
   }catch(err){ setMsg(errText(err), true); }finally{ go.disabled = false; go.textContent = "Sort into rubric"; }
 });
@@ -354,6 +363,11 @@ if(SR){
 
 renderSeg(); renderEd();
 
+const FM = ["Casual","Relaxed","Standard","Formal","Examiner"];
+function showFm(){ const v = Number($("fm").value), t = FM[v-1]; $("fmv").textContent = t; $("fm").setAttribute("aria-valuetext", t); }
+try{ const f = Number(localStorage.getItem("ttr-formality")); if(f>=1 && f<=5) $("fm").value = String(f); }catch(e){}
+showFm();
+$("fm").addEventListener("input", ()=>{ showFm(); try{ localStorage.setItem("ttr-formality", $("fm").value); }catch(e){} });
 try{ const sp = localStorage.getItem("ttr-pass"); if(sp){ $("pc").value = sp; unlock(sp); } }catch(e){}
 }
 </script>
